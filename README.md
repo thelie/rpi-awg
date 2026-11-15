@@ -1,167 +1,84 @@
 # rpi-awg
 
-AmneziaWG v2 VPN gateway on Raspberry Pi 5 in Docker. Routes all home network traffic through an AmneziaWG tunnel with a kill switch.
+AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-проекте. Репозиторий: https://github.com/thelie/rpi-awg . На Pi используется `/home/thelie/rpi-awg`; отдельный native-клиент или параллельная установка не создавались.
 
-## Network Topology
+16.11.2026 проект обновлён и подключён к собственному Hostkey, домашний роутер направлен через Pi. Правила сопровождения — [AGENTS.md](AGENTS.md), актуальный статус — [CLAUDE.md](CLAUDE.md). [Рабочий результат, проверки и откат](docs/hostkey-2026-11-16.md), [оставшиеся задачи](Tasks.md).
 
+## Текущая схема
+
+- PiEthernet192.168.8.145, Wi-Fi192.168.8.148; LAN-router192.168.8.1.
+- AWG3.1: `10.203.77.2` → Hostkey212.69.85.74:585/UDP, MTU1280.
+- Контейнер `awg-client`, `network_mode:host`, NET_ADMIN, `/dev/net/tun`, restartunless-stopped.
+- На Pi приоритетный default route черезawg0, metric5. Прежние default routes Ethernet100/Wi-Fi600 сохранены; endpoint закреплён черезLANgateway.
+- Доменные исключения и DNS-прокси5354 перенесены из фактической конфигурации Pi, а не заменены более старой Git-версией. Исключения идут напрямую через mark100/table100; остальной трафик Pi идёт в VPN.
+- GL-AXT1800 направляет домашний LAN через Pi: резервации обоих адресов Pi, DHCP-исключения для самого Pi, отдельная routing table 51821 для клиентов и AdGuard DNS/bypass. [Настройки, проверки и откат роутера](docs/router-gateway-2026-11-16.md).
+- Существующие Docker/Homebridge/Plex/Samba/Tailscale сохранены. IPv6 на Pi был отключён до обновления; глобальные sysctl этим обновлением не менялись.
+
+## Файлы
+
+```text
+config/awg0.conf       # Private VPN profile; ignored, mode600
+.env                   # Private deployment settings; ignored
+state/                 # Owned route snapshots; ignored, mode700
+.backups/              # Previous files/sources/profile and rollback; ignored
+Dockerfile
+docker-compose.yml
+scripts/entrypoint.sh   # Tunnel, routes, dnsmasq, watchdog
+scripts/firewall.sh     # Only RPI_AWG_* chains
+scripts/routing.sh      # Only owned routes/rule10000; preserve original defaults
+scripts/postup.sh
+scripts/dnsmasq.conf    # Existing domain bypass policy, UDP5354
 ```
-ISP → GL-iNet GL-AXT1800 (192.168.8.1) → LAN → RPi 5 (192.168.8.145)
-         (AdGuard Home)                          (AmneziaWG gateway)
-                                           └── WiFi clients
-```
 
-**Traffic flow:** WiFi Client → RPi (gateway) → awg0 → VPN server → Internet
+Ключи не коммитить, не печатать конфиг или `.env` в общие логи. `.dockerignore` исключает private config/env/state/backups из build context.
 
-**DNS flow:** WiFi Client → AdGuard (192.168.8.1) → upstream DoH/DoT (via RPi's VPN tunnel)
+## Сборка
 
-## Prerequisites
-
-- Raspberry Pi 5 with static IP `192.168.8.145`
-- Docker and Docker Compose installed on RPi
-- AmneziaWG v2 config file (`.conf`) from your VPN provider
-
-## Setup
-
-### 0. Host sysctls (one-time)
+Dockerfile использует Go1.25 и Alpine3.24. Для новой копии репозитория нужны официальные исходники в двух ignored-каталогах. На рабочем Pi они уже обновлены; повторно поверх существующих каталогов команды клонирования не выполнять.
 
 ```bash
-printf 'net.ipv4.ip_forward=1\nnet.ipv6.conf.all.disable_ipv6=1\nnet.ipv4.conf.all.src_valid_mark=1\n' | sudo tee /etc/sysctl.d/99-awg.conf
-sudo sysctl --system
-```
-
-### 1. Clone and configure
-
-```bash
-git clone <repo-url> rpi-awg
-cd rpi-awg
-
-# Clone AmneziaWG source trees (built locally during Docker build)
-git clone https://github.com/amnezia-vpn/amneziawg-go.git
-git clone https://github.com/amnezia-vpn/amneziawg-tools.git
-
-# Copy your AmneziaWG config (must be named awg0.conf)
-cp /path/to/your.conf config/awg0.conf
-
-# Create environment file
-cp .env.example .env
-# Edit .env if your network differs from defaults
-```
-
-### 2. Build and start
-
-```bash
+git clone https://github.com/amnezia-vpn/amneziawg-go amneziawg-go
+git -C amneziawg-go checkout b5928efb6ca19f0153958460c3d141f04abc5c2e
+git clone https://github.com/amnezia-vpn/amneziawg-tools amneziawg-tools
+git -C amneziawg-tools checkout ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
+# Back up an existing deployment before replacing its profile/settings.
 docker compose build
-docker compose up -d
+docker compose config --quiet
+docker compose up -d --no-build --pull never
 ```
 
-### 3. Configure router
+Текущий образ `rpi-awg:hostkey-3.1-20261116`, IDsha256:f362e1b6d65f4019793f083698b922d31925d79387a58329d1f5b93caa8ef904. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
 
-On your GL-AXT1800:
-
-1. **DHCP gateway**: Admin panel → Network → LAN → DHCP → set default gateway to `192.168.8.145`
-2. **AdGuard upstream DNS**: AdGuard Home → Settings → DNS settings → set upstream to a DoH/DoT provider (e.g. `https://dns.google/dns-query` or `tls://1.1.1.1`). Since the router's gateway is the RPi, these queries exit through the VPN tunnel.
-3. **Domain bypass DNS** (optional): To use split tunneling, add domain-specific upstream forwarding in AdGuard Home → DNS settings → Upstream DNS:
-   ```
-   [/ru/github.com/reddit.com/steampowered.com/]192.168.8.145:5353
-   ```
-   This forwards bypass domains to dnsmasq on the RPi, which resolves them and adds IPs to the bypass ipset for direct routing.
-
-## Verify
+## Проверки и управление
 
 ```bash
-# Check container is running and healthy
 docker compose ps
-
-# Check tunnel status
-docker exec awg-client awg show awg0
-
-# Check iptables rules
-docker exec awg-client iptables -L -n
-
-# Test VPN connectivity from RPi
-docker exec awg-client ping -c3 -I awg0 1.1.1.1
-
-# From a WiFi client, check your public IP
-curl ifconfig.me
+docker compose logs --tail 30
+docker exec awg-client awg show awg0 latest-handshakes
+docker exec awg-client ping -c1 -W3 -I awg0 10.203.77.1
+curl --max-time 15 https://api.ipify.org
 ```
 
-## Kill Switch
+ВнешнийIP для обычного запроса должен быть212.69.85.74. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
 
-The gateway uses a strict kill switch:
-- Default `DROP` policy on all iptables chains (`INPUT`, `OUTPUT`, `FORWARD`)
-- Only VPN endpoint traffic and LAN communication are allowed outside the tunnel
-- If `awg0` goes down, all forwarded traffic is blocked — no leaks
+DNS-маршруты формируются по фактическим `server=` в dnsmasq.conf. Не направлять upstream dnsmasq обратно вAdGuard, который сам пересылает ему bypass-домены: получитсяDNSloop. Порт5353 занят mDNS/Homebridge, используется5354.
 
-**Test the kill switch:**
-```bash
-# Bring tunnel down (traffic should stop for WiFi clients)
-docker exec awg-client ip link set awg0 down
+`docker compose stop` выключает VPN/его kill switch и восстанавливает исходные маршруты самого Pi. Это не гарантирует прямой доступ домашних клиентов: на роутере сохраняются правила отправки через Pi; для возврата прежней схемы нужен [откат роутера](docs/router-gateway-2026-11-16.md#снимки-и-откат). В аварии только туннеля работающий gateway блокирует прямой немаркированный трафик. Поведение остановленного контейнера не считать fail-closed. Полный reboot Pi не проверялся; подтверждён restart контейнера.
 
-# Bring it back
-docker exec awg-client awg-quick up /tmp/awg0.conf
-```
+## Изолированный regression test
 
-## Domain Bypass (Split Tunneling)
-
-Certain domains bypass the VPN and route directly through the LAN gateway. This is handled by dnsmasq + ipset + policy routing:
-
-1. AdGuard forwards bypass domain queries to dnsmasq (port 5353)
-2. dnsmasq resolves the domain and adds the IP to the `bypass_domains` ipset
-3. iptables marks matching packets with fwmark 100
-4. Policy routing sends marked packets via the LAN gateway (table 100)
-
-Bypass domains are configured in `scripts/dnsmasq.conf`. Default list: `*.ru`, GitHub, Reddit, Steam, VK, Yandex, Apple captive portal.
-
-## Watchdog
-
-A built-in watchdog checks tunnel health every 30 seconds:
-- Verifies `awg0` interface is UP
-- Checks handshake freshness (< 180s)
-- Pings through tunnel if handshake is stale (configurable via `PING_TARGET`)
-- Auto-restarts tunnel after 3 consecutive failures
-- Exponential backoff on repeated failures (30s → 60s → 120s → 240s → 300s max)
-
-## Common Operations
+Никогда не запускать firewall-тест с `--network=host` или непосредственно на хосте. Он создаёт тестовые canary-цепочки в своей network namespace.
 
 ```bash
-# View logs
-docker compose logs -f
-
-# Restart
-docker compose restart
-
-# Stop (restores default iptables — traffic passes without VPN)
-docker compose down
-
-# Rebuild after updating Dockerfile
-docker compose build --no-cache
-docker compose up -d
+docker run --cap-add NET_ADMIN --network bridge \
+  -e RPI_AWG_ISOLATED_TEST=1 \
+  -v "$PWD/tests:/tests:ro" --entrypoint /bin/bash \
+  rpi-awg:hostkey-3.1-20261116 /tests/firewall_isolation.sh
 ```
 
-## Environment Variables
+Проверяется повторный apply/cleanup, сохранность чужих filter/nat/mangle chains и политик, наличиеDROPдля неразрешённого direct traffic и отсутствие дублированных hooks. Packet/byte counters исключены из сравнения, сами правила и политики сравниваются точно. Живой туннель и kill switch дополнительно проверены в отдельном Docker namespace перед рабочим переносом.
 
-| Variable | Default | Description |
-|---|---|---|
-| `LAN_SUBNET` | `192.168.8.0/24` | Your LAN network CIDR |
-| `GATEWAY_IP` | `192.168.8.1` | Router/gateway IP |
-| `VPN_ENDPOINT_IP` | — | VPN server IP from config |
-| `VPN_ENDPOINT_PORT` | — | VPN server port from config |
-| `PING_TARGET` | `100.64.0.1` | Watchdog ping target (VPN internal IP) |
 
-## File Structure
+## Проверка DHCP без изменения аренд
 
-```
-rpi-awg/
-├── amneziawg-go/            # AmneziaWG daemon source (clone separately)
-├── amneziawg-tools/         # AWG CLI tools source (clone separately)
-├── config/
-│   └── awg0.conf            # Your AWG config (gitignored)
-├── scripts/
-│   ├── entrypoint.sh        # Tunnel setup + watchdog
-│   ├── postup.sh            # iptables kill switch + NAT
-│   └── dnsmasq.conf         # DNS-based bypass domain config
-├── Dockerfile               # Multi-stage build (amneziawg-go ARM64)
-├── docker-compose.yml
-├── .env                     # Network settings (gitignored)
-└── .env.example
-```
+Только на настроенном Linux Pi, с root: `sudo python3 tests/dhcp_inform_check.py`. Скрипт отправляет DHCPINFORM и проверяет, что Ethernet/Wi-Fi Pi получают gateway .1, а обычный клиент — .145; DNS во всех ответах должен быть .1. Он не выделяет, не продлевает и не освобождает аренды.

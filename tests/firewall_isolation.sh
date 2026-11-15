@@ -1,0 +1,35 @@
+#!/bin/bash
+# Run only in an isolated Docker network namespace, never with --network=host.
+set -euo pipefail
+: "${RPI_AWG_ISOLATED_TEST:?isolated test acknowledgement required}"
+export LAN_SUBNET=172.17.0.0/16 VPN_ENDPOINT_IP=212.69.85.74 VPN_ENDPOINT_PORT=585
+source /scripts/firewall.sh
+ipset create bypass_domains hash:ip timeout 604800
+iptables -N FOREIGN_SENTINEL
+iptables -A FOREIGN_SENTINEL -s 192.0.2.1 -j RETURN
+iptables -A INPUT -j FOREIGN_SENTINEL
+iptables -t nat -N FOREIGN_NAT
+iptables -t nat -A FOREIGN_NAT -s 192.0.2.0/24 -j RETURN
+iptables -t nat -A POSTROUTING -j FOREIGN_NAT
+iptables -t mangle -N FOREIGN_MARK
+iptables -t mangle -A FOREIGN_MARK -j RETURN
+iptables -t mangle -A OUTPUT -j FOREIGN_MARK
+baseline=$(iptables-save | sed -E '/^#/d;s/\[[0-9]+:[0-9]+\]/[0:0]/g')
+firewall_apply
+firewall_apply
+[[ $(iptables -S INPUT | command grep -c -- '-j RPI_AWG_IN') == 1 ]]
+iptables -C INPUT -j FOREIGN_SENTINEL
+iptables -C FOREIGN_SENTINEL -s 192.0.2.1 -j RETURN
+iptables -t nat -C POSTROUTING -j FOREIGN_NAT
+iptables -t mangle -C OUTPUT -j FOREIGN_MARK
+iptables -C RPI_AWG_OUT -j DROP
+iptables -C RPI_AWG_FWD -j DROP
+iptables -C RPI_AWG_OUT -o eth0 -p udp -d 212.69.85.74 --dport 585 -j RETURN
+iptables -C RPI_AWG_OUT -o wlan0 -d 172.17.0.0/16 -j RETURN
+iptables -C RPI_AWG_IN -i tailscale0 -j RETURN
+# An established outgoing LAN flow must not get a blanket direct exception.
+! iptables -S RPI_AWG_FWD | command grep -- '--ctstate RELATED,ESTABLISHED -j RETURN' | command grep -- '-i eth0 -o eth0'
+firewall_cleanup
+firewall_cleanup
+[[ $(iptables-save | sed -E '/^#/d;s/\[[0-9]+:[0-9]+\]/[0:0]/g') == "$baseline" ]]
+echo 'firewall apply/repeat/cleanup preserve foreign filter,nat,mangle chains and policies'

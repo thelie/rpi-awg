@@ -6,7 +6,7 @@ CONF_RUNTIME="/tmp/awg0.conf"
 WATCHDOG_INTERVAL=30
 HANDSHAKE_MAX_AGE=180
 MAX_FAILURES=3
-PING_TARGET="${PING_TARGET:-100.64.0.1}"
+PING_TARGET="${PING_TARGET:-10.203.77.1}"
 
 echo "=== AmneziaWG Gateway ==="
 
@@ -18,31 +18,28 @@ if [ "$(cat /proc/sys/net/ipv4/ip_forward)" != "1" ]; then
     exit 1
 fi
 
-# --- Cleanup on exit ---
+# Refuse to touch an interface owned by another process.
+if ip link show awg0 >/dev/null 2>&1; then echo "awg0 already exists; stop its owner first" >&2; exit 1; fi
+
+# Preserve existing host firewall, routes and services.
+source /scripts/firewall.sh
+source /scripts/routing.sh
+sleep_pid=""; dnsmasq_pid=""
 cleanup() {
-    echo "Shutting down..."
-    # Kill backgrounded sleep if running
-    [ -n "$sleep_pid" ] && kill "$sleep_pid" 2>/dev/null
+    local status=$?
+    trap - EXIT SIGTERM SIGINT
+    set +e
+    [[ -z "$sleep_pid" ]] || kill "$sleep_pid" 2>/dev/null
+    [[ -z "$dnsmasq_pid" ]] || kill "$dnsmasq_pid" 2>/dev/null
     awg-quick down "$CONF_RUNTIME" 2>/dev/null || true
-    iptables -F 2>/dev/null || true
-    iptables -t nat -F 2>/dev/null || true
-    iptables -t mangle -F 2>/dev/null || true
-    iptables -X 2>/dev/null || true
-    iptables -P INPUT ACCEPT 2>/dev/null || true
-    iptables -P FORWARD ACCEPT 2>/dev/null || true
-    iptables -P OUTPUT ACCEPT 2>/dev/null || true
-    # Restore Docker bridge NAT (our nat flush removes it)
-    iptables -t nat -A POSTROUTING -s 172.17.0.0/16 ! -o docker0 -j MASQUERADE 2>/dev/null || true
-    # Clean up policy routing and ipset
-    ip rule del fwmark 100 table 100 2>/dev/null || true
-    ip route flush table 100 2>/dev/null || true
-    ipset destroy bypass_domains 2>/dev/null || true
-    # Restore default route via LAN gateway so host keeps network
-    ip route replace default via "$GATEWAY_IP" dev eth0 2>/dev/null || true
-    echo "Cleanup complete."
-    exit 0
+    routing_restore
+    firewall_cleanup
+    exit "$status"
 }
-trap cleanup SIGTERM SIGINT
+trap cleanup EXIT
+trap 'exit 0' SIGTERM SIGINT
+[[ "$LAN_SUBNET" =~ ^[0-9.]+/[0-9]+$ && "$GATEWAY_IP" =~ ^[0-9.]+$ && "$VPN_ENDPOINT_IP" =~ ^[0-9.]+$ && "$VPN_ENDPOINT_PORT" =~ ^[0-9]+$ ]] || exit 1
+[[ "$(awk '/^Endpoint *=/{print $3}' "$CONF_SRC")" == "$VPN_ENDPOINT_IP:$VPN_ENDPOINT_PORT" ]] || { echo 'Endpoint does not match environment' >&2; exit 1; }
 
 # --- Prepare runtime config ---
 if [ ! -f "$CONF_SRC" ]; then
@@ -59,10 +56,17 @@ chmod 600 "$CONF_RUNTIME"
 
 echo "Config prepared (DNS stripped, IPv6 removed, Table=off)"
 
-# --- Add static route for VPN endpoint ---
-echo "Adding route for VPN endpoint $VPN_ENDPOINT_IP via $GATEWAY_IP"
-ip route add "$VPN_ENDPOINT_IP/32" via "$GATEWAY_IP" 2>/dev/null || \
-    echo "Route already exists or could not be added"
+# Pin only the endpoint and configured bypass DNS upstreams.
+routing_prepare
+
+# --- IPSET for bypass (create once; survive watchdog restarts) ---
+if ! ipset list -n 2>/dev/null | command grep -qx bypass_domains; then
+    ipset create bypass_domains hash:ip timeout 604800
+    echo "ipset 'bypass_domains' created (7d entry TTL)"
+else
+    existing=$(ipset list bypass_domains | awk '/^Number of entries/ {print $NF}')
+    echo "ipset 'bypass_domains' already exists ($existing entries preserved)"
+fi
 
 # --- Bring up tunnel ---
 echo "Starting AmneziaWG tunnel..."
@@ -76,8 +80,7 @@ fi
 
 # --- Set up routing (since Table=off, awg-quick won't do this) ---
 # Replace default route with VPN tunnel, keep VPN endpoint routed via LAN
-ip route del default 2>/dev/null || true
-ip route add default dev awg0
+routing_tunnel
 echo "Default route set through awg0"
 
 echo "Tunnel is UP"
@@ -87,8 +90,9 @@ source /scripts/postup.sh
 
 # --- Start dnsmasq for domain-based bypass ---
 echo "Starting dnsmasq for domain bypass..."
-dnsmasq -C /scripts/dnsmasq.conf
-echo "dnsmasq listening on port 5353"
+dnsmasq --keep-in-foreground -C /scripts/dnsmasq.conf &
+dnsmasq_pid=$!
+echo "dnsmasq listening on port 5354"
 
 echo "Gateway ready. Starting watchdog..."
 
@@ -165,6 +169,7 @@ while true; do
 
             if ip link show awg0 up > /dev/null 2>&1; then
                 log "Tunnel restarted, next check in ${backoff_interval}s"
+                routing_tunnel
                 source /scripts/postup.sh
             else
                 log "Tunnel restart failed, retrying in ${backoff_interval}s"

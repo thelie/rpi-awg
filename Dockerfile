@@ -1,5 +1,5 @@
 # Stage 1: Build amneziawg-go and tools
-FROM golang:1.24-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 RUN apk add --no-cache make gcc musl-dev linux-headers bash
 
@@ -16,7 +16,7 @@ RUN cd /src/amneziawg-tools/src && \
     make install DESTDIR=/tools WITH_WGQUICK=yes
 
 # Stage 2: Minimal runtime
-FROM alpine:3.21.3
+FROM alpine:3.24
 
 RUN apk add --no-cache \
     iptables \

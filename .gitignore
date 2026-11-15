@@ -24,3 +24,12 @@ amneziawg-tools/
 # OS
 .DS_Store
 Thumbs.db
+
+# Private deployment evidence and persistent routing ownership
+data/
+state/
+.backups/
+
+.update.lock
+.*-private.json
+.*-safe.json

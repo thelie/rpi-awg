@@ -1,0 +1,13 @@
+.git
+.env
+config/
+data/
+state/
+.backups/
+**/.git
+**/._*
+**/.DS_Store
+
+.update.lock
+.*-private.json
+.*-safe.json
