@@ -25,7 +25,7 @@ routing_prepare() {
     routing_restore
     [[ -z "$(ip route show table 100 2>/dev/null)" ]] || { echo 'Routing table100 is occupied' >&2; return 1; }
     ! ip rule show | command grep -q '^10000:' || { echo 'Rule10000 is occupied' >&2; return 1; }
-    ! ip route show default | command grep -q 'metric 5$' || { echo 'Default metric5 is occupied' >&2; return 1; }
+    ! ip route show default | command grep -Eq '(^|[[:space:]])metric[[:space:]]+5([[:space:]]|$)' || { echo 'Default metric5 is occupied' >&2; return 1; }
     local addr
     local -a pins=("$VPN_ENDPOINT_IP")
     while IFS= read -r addr; do [[ "$addr" =~ ^[0-9.]+$ ]] && pins+=("$addr"); done < <(sed -n 's/^server=//p' /scripts/dnsmasq.conf)

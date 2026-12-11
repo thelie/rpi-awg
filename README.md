@@ -47,7 +47,9 @@ docker compose config --quiet
 docker compose up -d --no-build --pull never
 ```
 
-Текущий образ `rpi-awg:hostkey-3.1-20261116`, IDsha256:f362e1b6d65f4019793f083698b922d31925d79387a58329d1f5b93caa8ef904. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
+Для [обновления 12 декабря](docs/security-2026-12-12.md#vpn-gateway) использовали прежний образ с обновлением пакетов Alpine и заменой routing.sh. Обычная сборка из исходников может дать другой ID. Перед сборкой выберите новый тег, чтобы сохранить проверенный образ.
+
+Текущий образ `rpi-awg:hostkey-3.1-20261212-r3`, ID sha256:1db3cf8679eb6f1bfea2ccffb293c969f35aeeb98ffc66bea4ee7b9556c62743. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
 
 ## Проверки и управление
 
@@ -70,10 +72,11 @@ DNS-маршруты формируются по фактическим `server=
 Никогда не запускать firewall-тест с `--network=host` или непосредственно на хосте. Он создаёт тестовые canary-цепочки в своей network namespace.
 
 ```bash
+bash tests/routing_metric.sh
 docker run --cap-add NET_ADMIN --network bridge \
   -e RPI_AWG_ISOLATED_TEST=1 \
   -v "$PWD/tests:/tests:ro" --entrypoint /bin/bash \
-  rpi-awg:hostkey-3.1-20261116 /tests/firewall_isolation.sh
+  rpi-awg:hostkey-3.1-20261212-r3 /tests/firewall_isolation.sh
 ```
 
 Проверяется повторный apply/cleanup, сохранность чужих filter/nat/mangle chains и политик, наличиеDROPдля неразрешённого direct traffic и отсутствие дублированных hooks. Packet/byte counters исключены из сравнения, сами правила и политики сравниваются точно. Живой туннель и kill switch дополнительно проверены в отдельном Docker namespace перед рабочим переносом.
