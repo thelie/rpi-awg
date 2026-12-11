@@ -2,7 +2,7 @@
 
 ## Start here
 
-Read this file, [CLAUDE.md](CLAUDE.md), and [Tasks.md](Tasks.md). Use [README.md](README.md) for build and operation commands. Dated evidence and rollback procedures belong in `docs/`; current status belongs in `CLAUDE.md` and `Tasks.md`. Keep these instructions compact.
+Read this file and [Tasks.md](Tasks.md). Use [README.md](README.md) for build and operation commands. Keep current status here, pending work in Tasks.md, and dated evidence and rollback procedures in docs/.
 
 Respond to Maksim in Russian. Use English for code, comments, technical names, and new filenames. Do not create subagents unless explicitly requested.
 
@@ -40,8 +40,27 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 3. Never run `tests/firewall_isolation.sh` on the host or with `--network=host`. Its isolated Docker invocation is in README. `tests/dhcp_inform_check.py` is a Linux/root diagnostic on the configured Pi; it requests options without allocating/renewing/releasing a lease.
 4. Use LuCI rollback-enabled apply for router UCI changes and verify actual routes, DHCP answers, DNS/filtering/bypass, LAN access, and tunnel health before confirming. Read back saved values; successful CLI exit alone is not proof.
 5. Do not prune/remove existing containers, images, keys, or backups without explicit consent. Keep only one active client per real VPN peer.
-6. Record evidence and limitations honestly. Full Pi/router reboot and live household failure recovery remain unverified unless a later report proves otherwise. Use the dated reports for rollback details; do not infer live health from history.
+6. Record evidence and limitations honestly. Distinguish a verified Pi reboot from a router reboot or a live household failure test. Use the dated reports for rollback details; do not infer live health from history.
 7. Update project documentation after material work. Commit only the reviewed scope; use a normal push, never force-push without explicit authorization. Verify the remote commit afterward.
+
+## Current status
+
+On 12 December 2026 the Pi [rebooted successfully after security updates](docs/security-2026-12-12.md) into 6.18.65+rpt-rpi-2712. Docker 29.10.2 started the gateway and Homebridge automatically. VPN egress, LAN forwarding, DHCP, filtering, bypass and LAN access passed. Hostkey SSH timed out and the router UI required login. The deployment details below reflect the 16 November 2026 baseline.
+
+The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `212.69.85.74:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:hostkey-3.1-20261116`, ID `f362e1b6d65f4019793f083698b922d31925d79387a58329d1f5b93caa8ef904`. Last observed healthy, restart policy `unless-stopped`; full container restart was verified. No parallel native installation was made.
+
+GL-AXT1800 now routes household LAN through Pi. Both Pi addresses are reserved with DHCP gateway .1 exceptions; ordinary clients receive gateway .145 and DNS .1. Existing leases using .1 are covered by router table 51821. AdGuard filtering, DoH through VPN, and the original domain bypass policy are configured and verified. Real LAN forwarding counters, DHCPACK for all three client classes, DNS/filtering, and LAN services passed. [Router result and rollback](docs/router-gateway-2026-11-16.md).
+
+Scoped `RPI_AWG_*` chains and owned route state preserve 16 previously observed foreign chains/policies and original Ethernet/Wi-Fi defaults. Isolated firewall, tunnel-failure, and full restart checks passed. Stopping the whole container removes its kill switch; fail-closed after stop is not guaranteed. [Pi/Hostkey result and checks](docs/hostkey-2026-11-16.md).
+
+Backups on Pi:
+
+- `/home/thelie/rpi-awg/.backups/pre-hostkey-20261115T215435Z/`: pre-update files, private profile, runtime baseline, `rollback-network.sh`.
+- `/home/thelie/rpi-awg/.backups/router-gateway-20261116/`: router preimage, final snapshot, scoped rollback operations, DHCP proof.
+
+Raw evidence and keys stay in ignored protected locations. Six stopped test containers were removed only after explicit user approval; images and backups remain.
+
+Router reboot and live household failure recovery remain untested. Automatic fallback when Pi is unavailable is not configured. Mac's personal VPN was left unchanged; its bound-en0 curl was not used to prove each client's final public IP. Lead-intercept delivery ownership was not switched by this network work.
 
 ## References
 
