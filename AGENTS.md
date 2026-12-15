@@ -45,9 +45,11 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 
 ## Current status
 
+On 15 December 2026 Maksim authorized [automatic direct fallback](docs/failover-2026-12-15.md) for VPN failure. The host timer overrides normal blocking during fallback. Last observed in auto mode with direct egress and no VPN handshake. The route parser rejects trailing whitespace on Pi and skips HTTPS probes. Do not assume automatic return until repaired and verified.
+
 On 12 December 2026 the Pi [rebooted successfully after security updates](docs/security-2026-12-12.md) into 6.18.65+rpt-rpi-2712. Docker 29.10.2 started the gateway and Homebridge automatically. VPN egress, LAN forwarding, DHCP, filtering, bypass and LAN access passed. Direct Hostkey SSH timed out. A separately authorized SSH jump through gaure succeeded during maintenance. Do not assume standing permission for that route. See the [gateway update and rollback](docs/security-2026-12-12.md#vpn-gateway) before rebuilding or replacing either container. The router UI required login.
 
-The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `212.69.85.74:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:hostkey-3.1-20261212-r3`, ID `1db3cf8679eb6f1bfea2ccffb293c969f35aeeb98ffc66bea4ee7b9556c62743`. Last observed healthy, restart policy `unless-stopped`; full container restart was verified. No parallel native installation was made.
+The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `212.69.85.74:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:hostkey-3.1-20261212-r3`, ID `1db3cf8679eb6f1bfea2ccffb293c969f35aeeb98ffc66bea4ee7b9556c62743`. Healthy on 12 December, restart policy `unless-stopped`; full container restart was verified. No parallel native installation was made.
 
 GL-AXT1800 now routes household LAN through Pi. Both Pi addresses are reserved with DHCP gateway .1 exceptions; ordinary clients receive gateway .145 and DNS .1. Existing leases using .1 are covered by router table 51821. AdGuard filtering, DoH through VPN, and the original domain bypass policy are configured and verified. Real LAN forwarding counters, DHCPACK for all three client classes, DNS/filtering, and LAN services passed. [Router result and rollback](docs/router-gateway-2026-11-16.md).
 

@@ -14,6 +14,30 @@ AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-пр�
 - GL-AXT1800 направляет домашний LAN через Pi: резервации обоих адресов Pi, DHCP-исключения для самого Pi, отдельная routing table 51821 для клиентов и AdGuard DNS/bypass. [Настройки, проверки и откат роутера](docs/router-gateway-2026-11-16.md).
 - Существующие Docker/Homebridge/Plex/Samba/Tailscale сохранены. IPv6 на Pi был отключён до обновления; глобальные sysctl этим обновлением не менялись.
 
+## Переключение при отказе VPN
+
+**Известная ошибка от 15 декабря.** На Pi проверка маршрута отклоняет строку с пробелом после `metric 5`. В режиме `auto` шлюз может оставаться на прямом выходе даже при исправном VPN. До исправления проверяйте фактический выход. [Ревью и откат](docs/failover-2026-12-15.md).
+
+На Pi под пользователем `thelie` доступны команды
+
+| Команда | Действие |
+| --- | --- |
+| `~/scripts/vpn.sh status` | Показывает режим и наличие правил LAN и Pi. Доступность интернета нужно проверять отдельно. |
+| `~/scripts/vpn.sh direct` | Включает прямой выход через провайдера до команды `auto`. Выбор сохраняется после перезагрузки. |
+| `~/scripts/vpn.sh auto` | Возобновляет автоматические проверки. Для возврата в VPN нужны три успешных цикла подряд. |
+
+В прямом режиме сайты видят IP провайдера. Домашний трафик и запросы DNS могут идти вне VPN. Смена шлюза клиента на адрес роутера сама по себе не отключает правило GL.iNet, которое отправляет трафик через Pi. При отказе самого Pi этот механизм не поможет.
+
+Таймер `rpi-awg-failover.timer` запускает проверку через 20 секунд после загрузки и затем через 5 секунд после завершения каждого цикла. По замыслу после проверки маршрута скрипт последовательно обращается через `awg0` к Wikipedia, Google и Cloudflare. На каждый запрос отведено до 3 секунд. Достаточно одного успешного соединения HTTPS. После трёх неудачных циклов скрипт направляет трафик через таблицу 100. После трёх успешных снимает правила прямого выхода. При смене пути открытые соединения могут оборваться.
+
+Скрипты и таймер устанавливаются на хосте отдельно от Docker. Проверить их работу можно командами
+
+```bash
+systemctl status rpi-awg-failover.timer
+journalctl -u rpi-awg-failover.service -n 20
+sudo cat /run/rpi-awg-failover/count
+```
+
 ## Файлы
 
 ```text
@@ -23,6 +47,9 @@ state/                 # Owned route snapshots; ignored, mode700
 .backups/              # Previous files/sources/profile and rollback; ignored
 Dockerfile
 docker-compose.yml
+scripts/vpn.sh          # User command on Pi
+scripts/failover.sh     # Host-side route repair and switching
+scripts/rpi-awg-failover.{service,timer}  # Host systemd units
 scripts/entrypoint.sh   # Tunnel, routes, dnsmasq, watchdog
 scripts/firewall.sh     # Only RPI_AWG_* chains
 scripts/routing.sh      # Only owned routes/rule10000; preserve original defaults
@@ -56,12 +83,12 @@ docker compose up -d --no-build --pull never
 ```bash
 docker compose ps
 docker compose logs --tail 30
-docker exec awg-client awg show awg0 latest-handshakes
+docker exec awg-client awg show awg0 latest-handshakes | cut -f2
 docker exec awg-client ping -c1 -W3 -I awg0 10.203.77.1
 curl --max-time 15 https://api.ipify.org
 ```
 
-ВнешнийIP для обычного запроса должен быть212.69.85.74. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
+При выходе через VPN ожидается IP 212.69.85.74. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
 
 DNS-маршруты формируются по фактическим `server=` в dnsmasq.conf. Не направлять upstream dnsmasq обратно вAdGuard, который сам пересылает ему bypass-домены: получитсяDNSloop. Порт5353 занят mDNS/Homebridge, используется5354.
 

@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Pi AWG egress and restore LAN connectivity
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rpi-awg-failover
+TimeoutStartSec=25
