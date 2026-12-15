@@ -34,6 +34,5 @@ source <(sed -n '/^            awg-quick down /,/^            fail_count=0/p' sc
 [[ ${fail_count:-missing} == 0 ]]
 [[ $(iptables-nft -t mangle -S) == "$before" ]]
 ip route get 9.9.9.9 | grep 'dev awg0'
-setpriv() { [[ "$*" == *"--interface awg0"* ]]; }
-healthy
+tunnel_route
 echo 'PASS watchdog preserves direct mode'

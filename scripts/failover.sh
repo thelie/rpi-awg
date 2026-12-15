@@ -30,7 +30,7 @@ repair() {
     fi
     ip route get 9.9.9.9 mark 100 | grep -q 'via 192.168.8.1 dev eth0 table 100'
 }
-healthy() {
+tunnel_route() {
     ip -4 route show default | awk '
         $1 == "default" {
             tunnel = metric = down = 0
@@ -43,30 +43,23 @@ healthy() {
         }
         END { exit !found }
     ' || return 1
-    setpriv --regid 65534 --clear-groups curl -q -4sSI --noproxy '*' --interface awg0 --max-time 3 --resolve www.wikipedia.org:443:185.15.59.224 https://www.wikipedia.org/ -o /dev/null 2>/dev/null ||
-    setpriv --regid 65534 --clear-groups curl -q -4sS --noproxy '*' --interface awg0 --max-time 3 https://8.8.4.4/ -o /dev/null 2>/dev/null ||
-    setpriv --regid 65534 --clear-groups curl -q -4sS --noproxy '*' --interface awg0 --max-time 3 https://1.0.0.1/cdn-cgi/trace -o /dev/null 2>/dev/null
+}
+monitor() {
+    setpriv --regid 65534 --clear-groups /usr/bin/python3 -I "${monitor_path:-/usr/local/lib/rpi-awg/failover_monitor.py}" \
+        "$1" "$run" "${manual%/*}" "${@:2}"
 }
 tick() {
-    local last=0
-    # Restore a latched fallback before potentially slow tunnel probes.
-    if [[ -f $run/direct ]]; then ensure_direct; fi
-    [[ ! -f $run/count ]] || read -r last < "$run/count"
-    if [[ -f $manual ]]; then
-        last=0
-        touch "$run/direct"
-    elif healthy; then
-        (( last > 0 )) || last=0
-        last=$((last+1))
-        if (( last >= 3 )); then disable; last=3; fi
-    else
-        (( last < 0 )) || last=0
-        last=$((last-1))
-        if (( last <= -3 )); then touch "$run/direct"; last=-3; fi
-    fi
-    echo "$last" > "$run/count.new"
-    mv "$run/count.new" "$run/count"
-    if [[ -f $run/direct ]]; then ensure_direct; fi
+    local direct=0 forced=0 route=0 action
+    if [[ -f $manual ]]; then forced=1; touch "$run/direct"; fi
+    if [[ -f $run/direct ]]; then direct=1; ensure_direct; fi
+    if tunnel_route; then route=1; fi
+    action=$(monitor sample "$route" "$direct" "$forced")
+    case "$action" in
+        direct) touch "$run/direct"; ensure_direct; pre -C; out -C ;;
+        vpn) disable ;;
+        *) return 1 ;;
+    esac
+    monitor commit
 }
 ensure_direct() {
     if ! pre -C 2>/dev/null; then
@@ -77,8 +70,24 @@ ensure_direct() {
 }
 report() {
     if [[ -f $manual ]]; then echo "Mode: direct (manual)"; else echo "Mode: auto"; fi
+    echo "Server: Hostkey ($endpoint)"
+    if ! iptables-nft -w 3 -t mangle -C PREROUTING -j RPI_AWG_PRE 2>/dev/null ||
+       ! iptables-nft -w 3 -t mangle -C OUTPUT -j RPI_AWG_MARK 2>/dev/null; then
+        echo "WARNING: gateway hooks missing"
+    fi
     if pre -C 2>/dev/null; then echo "LAN: direct"; else echo "LAN: normal VPN policy"; fi
     if out -C 2>/dev/null; then echo "Pi: direct"; else echo "Pi: normal VPN policy"; fi
+    monitor status
+    local stamp latency
+    stamp=$(timeout 2 docker exec awg-client awg show awg0 latest-handshakes 2>/dev/null | awk 'NR==1 {print $2}') || stamp=0
+    if [[ $stamp =~ ^[1-9][0-9]*$ ]]; then echo "Handshake age: $(( $(date +%s) - stamp )) s"; else echo "Handshake: unavailable"; fi
+    latency=$(LC_ALL=C ping -I awg0 -c1 -W1 10.203.77.1 2>/dev/null | awk -F'time=' '/time=/{print $2}') || latency=
+    echo "VPN ping: ${latency:-unavailable}"
+    if dig +tries=1 +time=1 +short @192.168.8.1 www.wikipedia.org A | grep -Eq '^[0-9.]+$'; then
+        echo "Router DNS: OK"
+    else
+        echo "Router DNS: unavailable"
+    fi
 }
 main() {
     umask 077
@@ -86,10 +95,11 @@ main() {
     exec 9>"$run/lock"
     flock -w 15 9
     case ${1:-check} in
-        status) report; return ;;
+        status) flock -u 9; report; return ;;
+        history) monitor history; return ;;
         direct) mkdir -p "${manual%/*}"; touch "$manual" ;;
         auto) rm -f "$manual" ;;
-        disable) disable; rm -f "$run/count" "$manual"; return ;;
+        disable) disable; rm -f "$run/count" "$run/sample.json" "$manual"; return ;;
         check) ;;
         *) return 2 ;;
     esac
@@ -99,6 +109,6 @@ main() {
     iptables-nft -w 3 -t nat -C RPI_AWG_NAT -o eth0 -m mark --mark 100 -j MASQUERADE
     repair
     tick
-    if [[ $# -gt 0 ]]; then report; fi
+    if [[ $# -gt 0 ]]; then flock -u 9; report; fi
 }
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

@@ -45,7 +45,9 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 
 ## Current status
 
-On 15 December 2026 Maksim authorized [automatic direct fallback](docs/failover-2026-12-15.md) for VPN failure. The host timer overrides normal blocking during fallback. Last observed in auto mode with direct egress and no VPN handshake. The P0 release fixes route parsing, preserves fallback rules on watchdog retries and caps the interval at 300 seconds. Real automatic return awaits a working tunnel.
+On 16 December the Pi [host failover monitor](docs/failover-2026-12-16.md) gained parallel HTTPS checks, direct path verification, a 30/300 second recovery hold and local history. Keep the helper and timer in sync with the shell script. Last checked healthy in auto mode via Hostkey. The new policy passed isolated outage and recovery tests.
+
+On 15 December 2026 Maksim authorized [automatic direct fallback](docs/failover-2026-12-15.md) for VPN failure. The host timer overrides normal blocking during fallback. During the outage, auto mode selected direct egress. The P0 release fixes route parsing, preserves fallback rules on watchdog retries and caps the interval at 300 seconds. P0 returned to VPN automatically on 16 December at 01:15:21 local time.
 
 On 12 December 2026 the Pi [rebooted successfully after security updates](docs/security-2026-12-12.md) into 6.18.65+rpt-rpi-2712. Docker 29.10.2 started the gateway and Homebridge automatically. VPN egress, LAN forwarding, DHCP, filtering, bypass and LAN access passed. Direct Hostkey SSH timed out. A separately authorized SSH jump through gaure succeeded during maintenance. Do not assume standing permission for that route. See the [gateway update and rollback](docs/security-2026-12-12.md#vpn-gateway) before rebuilding or replacing either container. The router UI required login.
 

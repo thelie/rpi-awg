@@ -16,10 +16,17 @@ iptables-nft -t mangle -N RPI_AWG_PRE
 iptables-nft -t mangle -N RPI_AWG_MARK
 iptables-nft -t nat -N RPI_AWG_NAT
 iptables-nft -t nat -A RPI_AWG_NAT -o eth0 -m mark --mark 100 -j MASQUERADE
-healthy() { return "$result"; }
-result=1
+# Isolate rule reconciliation from the separately tested probe scheduler.
+monitor() {
+    case $1 in
+        sample) if [[ $4 == 1 || $result == 1 ]]; then echo direct; else echo vpn; fi ;;
+    esac
+}
+report() { :; }
+result=0
 main; main
 if pre -C 2>/dev/null; then exit 1; fi
+result=1
 main; main
 pre -C
 ip route del 212.69.85.74/32
@@ -29,7 +36,7 @@ main
 pre -C
 ip route get 212.69.85.74 | grep 'via 192.168.8.1'
 result=0
-main; main; pre -C
+main; main
 main
 if pre -C 2>/dev/null; then exit 1; fi
 main direct

@@ -3,8 +3,8 @@ Description=Monitor Pi AWG connectivity
 
 [Timer]
 OnBootSec=20
-OnUnitInactiveSec=5
-AccuracySec=1
+OnUnitInactiveSec=3
+AccuracySec=100ms
 
 [Install]
 WantedBy=timers.target
