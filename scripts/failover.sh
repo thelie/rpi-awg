@@ -31,13 +31,26 @@ repair() {
     ip route get 9.9.9.9 mark 100 | grep -q 'via 192.168.8.1 dev eth0 table 100'
 }
 healthy() {
-    ip route show default | grep -q '^default dev awg0 .*metric 5$' || return 1
+    ip -4 route show default | awk '
+        $1 == "default" {
+            tunnel = metric = down = 0
+            for (i = 2; i <= NF; i++) {
+                if ($i == "dev" && $(i+1) == "awg0") tunnel = 1
+                if ($i == "metric" && $(i+1) == "5") metric = 1
+                if ($i == "linkdown") down = 1
+            }
+            if (tunnel && metric && !down) found = 1
+        }
+        END { exit !found }
+    ' || return 1
     setpriv --regid 65534 --clear-groups curl -q -4sSI --noproxy '*' --interface awg0 --max-time 3 --resolve www.wikipedia.org:443:185.15.59.224 https://www.wikipedia.org/ -o /dev/null 2>/dev/null ||
     setpriv --regid 65534 --clear-groups curl -q -4sS --noproxy '*' --interface awg0 --max-time 3 https://8.8.4.4/ -o /dev/null 2>/dev/null ||
     setpriv --regid 65534 --clear-groups curl -q -4sS --noproxy '*' --interface awg0 --max-time 3 https://1.0.0.1/cdn-cgi/trace -o /dev/null 2>/dev/null
 }
 tick() {
     local last=0
+    # Restore a latched fallback before potentially slow tunnel probes.
+    if [[ -f $run/direct ]]; then ensure_direct; fi
     [[ ! -f $run/count ]] || read -r last < "$run/count"
     if [[ -f $manual ]]; then
         last=0
@@ -53,11 +66,14 @@ tick() {
     fi
     echo "$last" > "$run/count.new"
     mv "$run/count.new" "$run/count"
-    if [[ -f $run/direct ]] && ! pre -C 2>/dev/null; then
+    if [[ -f $run/direct ]]; then ensure_direct; fi
+}
+ensure_direct() {
+    if ! pre -C 2>/dev/null; then
         pre -A
         echo 'LAN direct fallback enabled'
     fi
-    if [[ -f $run/direct ]] && ! out -C 2>/dev/null; then out -A; fi
+    if ! out -C 2>/dev/null; then out -A; fi
 }
 report() {
     if [[ -f $manual ]]; then echo "Mode: direct (manual)"; else echo "Mode: auto"; fi

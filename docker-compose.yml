@@ -1,7 +1,7 @@
 services:
   awg-client:
     build: .
-    image: rpi-awg:hostkey-3.1-20261212-r3
+    image: rpi-awg:hostkey-3.1-20261215-p0
     container_name: awg-client
     cap_add:
       - NET_ADMIN

@@ -157,9 +157,12 @@ while true; do
         if [ "$fail_count" -ge "$MAX_FAILURES" ]; then
             restart_count=$((restart_count + 1))
             # Exponential backoff: 30s, 60s, 120s, 240s, max 300s (5min)
-            backoff_interval=$((WATCHDOG_INTERVAL * (2 ** (restart_count - 1))))
-            if [ "$backoff_interval" -gt 300 ]; then
+            if (( restart_count == 1 )); then
+                backoff_interval=$WATCHDOG_INTERVAL
+            elif (( backoff_interval >= 150 )); then
                 backoff_interval=300
+            else
+                backoff_interval=$((backoff_interval * 2))
             fi
 
             log "Restart attempt #$restart_count, restarting tunnel..."
@@ -168,9 +171,13 @@ while true; do
             awg-quick up "$CONF_RUNTIME" 2>/dev/null || true
 
             if ip link show awg0 up > /dev/null 2>&1; then
-                log "Tunnel restarted, next check in ${backoff_interval}s"
-                routing_tunnel
-                source /scripts/postup.sh
+                # Interface-name filters survive recreation. Reapplying them
+                # would erase the host failover rules and flush live chains.
+                if routing_tunnel; then
+                    log "Tunnel restarted, next check in ${backoff_interval}s"
+                else
+                    log "Tunnel route restore failed"
+                fi
             else
                 log "Tunnel restart failed, retrying in ${backoff_interval}s"
             fi
