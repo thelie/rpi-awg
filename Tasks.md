@@ -4,6 +4,8 @@
 
 ## Выполнено
 
+- [x] 16.12.2026 [Tailscale 1.106.6 и exit node rpi5](docs/tailscale-2026-12-16.md). Выход Mac через Hostkey проверен, маршрут возвращён. Перед пересозданием awg-client нужен образ с обновлённым firewall.sh.
+
 - [x] Найти canonical `thelie/rpi-awg` и сохранить прежние локальные изменения Pi.
 - [x] Сохранить полный backup Pi/роутера и дополнительный backup обновления.
 - [x] Обновить существующий Docker gateway до AWG 3.1 и профиля собственного Hostkey.

@@ -30,6 +30,7 @@ firewall_apply() {
     ipt -A RPI_AWG_OUT -o lo -j RETURN
     ipt -A RPI_AWG_OUT -o eth0 -p udp -d "$VPN_ENDPOINT_IP" --dport "$VPN_ENDPOINT_PORT" -j RETURN
     ipt -A RPI_AWG_OUT -o awg0 -j RETURN
+    ipt -A RPI_AWG_OUT -o tailscale0 -d 100.64.0.0/10 -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j RETURN
     for iface in eth0 wlan0; do
         ipt -A RPI_AWG_OUT -o "$iface" -d "$LAN_SUBNET" -j RETURN
         ipt -A RPI_AWG_OUT -o "$iface" -p udp --sport 68 --dport 67 -j RETURN

@@ -27,6 +27,8 @@ iptables -C RPI_AWG_FWD -j DROP
 iptables -C RPI_AWG_OUT -o eth0 -p udp -d 212.69.85.74 --dport 585 -j RETURN
 iptables -C RPI_AWG_OUT -o wlan0 -d 172.17.0.0/16 -j RETURN
 iptables -C RPI_AWG_IN -i tailscale0 -j RETURN
+iptables -C RPI_AWG_OUT -o tailscale0 -d 100.64.0.0/10 -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j RETURN
+if iptables -C RPI_AWG_OUT -o tailscale0 -j RETURN 2>/dev/null; then exit 1; fi
 # An established outgoing LAN flow must not get a blanket direct exception.
 ! iptables -S RPI_AWG_FWD | command grep -- '--ctstate RELATED,ESTABLISHED -j RETURN' | command grep -- '-i eth0 -o eth0'
 firewall_cleanup
