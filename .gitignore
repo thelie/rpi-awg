@@ -4,6 +4,8 @@ config/*.conf
 config/*.key
 !config/.gitkeep
 !scripts/dnsmasq.conf
+!scripts/direct-dns/unbound.conf
+!scripts/vpn-dns/forward.conf
 
 # Environment
 .env

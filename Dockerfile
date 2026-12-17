@@ -23,7 +23,6 @@ RUN apk add --no-cache \
     iproute2 \
     bash \
     curl \
-    dnsmasq \
     ipset
 
 # Copy built binaries

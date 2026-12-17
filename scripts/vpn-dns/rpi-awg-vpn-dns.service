@@ -1,0 +1,25 @@
+[Unit]
+Description=Default recursive DNS following RPI AWG failover
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=rpi-awg-vpn-dns
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/rpi-awg-vpn-dns
+EnvironmentFile=/run/rpi-awg-dns-mode
+ExecStart=/opt/rpi-awg-vpn-dns/start.sh
+Restart=always
+RestartSec=3
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+LimitCORE=0
+TasksMax=32

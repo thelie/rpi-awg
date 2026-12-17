@@ -24,13 +24,12 @@ if ip link show awg0 >/dev/null 2>&1; then echo "awg0 already exists; stop its o
 # Preserve existing host firewall, routes and services.
 source /scripts/firewall.sh
 source /scripts/routing.sh
-sleep_pid=""; dnsmasq_pid=""
+sleep_pid=""
 cleanup() {
     local status=$?
     trap - EXIT SIGTERM SIGINT
     set +e
     [[ -z "$sleep_pid" ]] || kill "$sleep_pid" 2>/dev/null
-    [[ -z "$dnsmasq_pid" ]] || kill "$dnsmasq_pid" 2>/dev/null
     awg-quick down "$CONF_RUNTIME" 2>/dev/null || true
     routing_restore
     firewall_cleanup
@@ -56,7 +55,7 @@ chmod 600 "$CONF_RUNTIME"
 
 echo "Config prepared (DNS stripped, IPv6 removed, Table=off)"
 
-# Pin only the endpoint and configured bypass DNS upstreams.
+# Pin the endpoint and the direct HTTPS health probes.
 routing_prepare
 
 # --- IPSET for bypass (create once; survive watchdog restarts) ---
@@ -88,12 +87,7 @@ echo "Tunnel is UP"
 # --- Apply iptables rules ---
 source /scripts/postup.sh
 
-# --- Start dnsmasq for domain-based bypass ---
-echo "Starting dnsmasq for domain bypass..."
-dnsmasq --keep-in-foreground -C /scripts/dnsmasq.conf &
-dnsmasq_pid=$!
-echo "dnsmasq listening on port 5354"
-
+# Direct Unbound on the host owns UDP/TCP 5354 and refreshes bypass leases.
 echo "Gateway ready. Starting watchdog..."
 
 # --- Watchdog loop ---

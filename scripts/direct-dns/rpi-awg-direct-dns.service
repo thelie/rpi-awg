@@ -1,0 +1,29 @@
+[Unit]
+Description=Direct recursive DNS for selected RPI AWG zones
+After=network-online.target rpi-awg-map.service
+Wants=rpi-awg-map.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=rpi-awg-direct-dns
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/rpi-awg-direct-dns
+ExecStartPre=/usr/bin/test -r /opt/rpi-awg-direct-dns/pin.so
+ExecStart=/usr/bin/env LAB_SRC=192.168.8.145 LAB_DEV=eth0 LD_PRELOAD=/opt/rpi-awg-direct-dns/pin.so /opt/rpi-awg-direct-dns/unbound -d -c /opt/rpi-awg-direct-dns/unbound.conf
+Restart=always
+RestartSec=3
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+LimitCORE=0
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

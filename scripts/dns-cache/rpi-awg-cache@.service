@@ -1,0 +1,33 @@
+[Unit]
+Description=Aggregate Unbound cache metrics and warm recurring public DNS entries
+After=rpi-awg-%i-dns.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=rpi-awg-%i-dns
+ExecStart=/usr/bin/python3 -IB /opt/rpi-awg-cache/cache.py %i
+StateDirectory=rpi-awg-cache-%i
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=15
+LimitCORE=0
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=192.168.8.1/32
+StandardOutput=null
+StandardError=null
+Nice=15
+CPUQuota=10%
+TasksMax=5
+
+[Install]
+WantedBy=multi-user.target

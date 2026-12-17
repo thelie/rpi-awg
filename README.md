@@ -4,13 +4,17 @@ AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-пр�
 
 16.11.2026 проект обновлён и подключён к собственному Hostkey, домашний роутер направлен через Pi. Правила сопровождения и статус — [AGENTS.md](AGENTS.md). [Рабочий результат, проверки и откат](docs/hostkey-2026-11-16.md), [оставшиеся задачи](Tasks.md).
 
+С 17 декабря AdGuard на GL.iNet обращается к двум экземплярам Unbound на Pi. [Основной резолвер](docs/dns-hybrid-2026-12-17.md) использует Cloudflare и Google по DNS-over-TLS через VPN с резервной рекурсией. При переходе шлюза на прямой выход остаётся собственная рекурсия. [Прямой резолвер](docs/unbound-ipset-2026-12-17.md) обслуживает исключения и обновляет ipset по TTL без промежуточного dnsmasq на Pi.
+
 ## Текущая схема
+
+[Настройки кеша, мониторинг и прогрев](docs/cache-2026-12-17.md) работают в обоих экземплярах Unbound.
 
 - PiEthernet192.168.8.145, Wi-Fi192.168.8.148; LAN-router192.168.8.1.
 - AWG3.1: `10.203.77.2` → Hostkey212.69.85.74:585/UDP, MTU1280.
 - Контейнер `awg-client`, `network_mode:host`, NET_ADMIN, `/dev/net/tun`, restartunless-stopped.
 - На Pi приоритетный default route черезawg0, metric5. Прежние default routes Ethernet100/Wi-Fi600 сохранены; endpoint закреплён черезLANgateway.
-- Доменные исключения и DNS-прокси5354 перенесены из фактической конфигурации Pi, а не заменены более старой Git-версией. Исключения идут напрямую через mark100/table100; остальной трафик Pi идёт в VPN.
+- Доменные исключения на порту 5354 обрабатывает прямой Unbound. Исключения идут напрямую через mark100/table100; остальной трафик Pi идёт в VPN.
 - GL-AXT1800 направляет домашний LAN через Pi: резервации обоих адресов Pi, DHCP-исключения для самого Pi, отдельная routing table 51821 для клиентов и AdGuard DNS/bypass. [Настройки, проверки и откат роутера](docs/router-gateway-2026-11-16.md).
 - Существующие Docker/Homebridge/Plex/Samba/Tailscale сохранены. IPv6 на Pi был отключён до обновления; глобальные sysctl этим обновлением не менялись.
 
@@ -44,11 +48,11 @@ scripts/vpn.sh          # User command on Pi
 scripts/failover.sh     # Host-side route repair and switching
 scripts/failover_monitor.py  # Parallel HTTPS, recovery policy and history
 scripts/rpi-awg-failover.{service,timer}  # Host systemd units
-scripts/entrypoint.sh   # Tunnel, routes, dnsmasq, watchdog
+scripts/entrypoint.sh   # Tunnel, routes, ipset creation, watchdog
 scripts/firewall.sh     # Only RPI_AWG_* chains
 scripts/routing.sh      # Only owned routes/rule10000; preserve original defaults
 scripts/postup.sh
-scripts/dnsmasq.conf    # Existing domain bypass policy, UDP5354
+scripts/dnsmasq.conf    # Bypass domain list for rpi-awg-map
 ```
 
 Ключи не коммитить, не печатать конфиг или `.env` в общие логи. `.dockerignore` исключает private config/env/state/backups из build context.
@@ -84,7 +88,7 @@ curl --max-time 15 https://api.ipify.org
 
 При выходе через VPN ожидается IP 212.69.85.74. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
 
-DNS-маршруты формируются по фактическим `server=` в dnsmasq.conf. Не направлять upstream dnsmasq обратно вAdGuard, который сам пересылает ему bypass-домены: получитсяDNSloop. Порт5353 занят mDNS/Homebridge, используется5354.
+Для проверок HTTPS routing.sh сохраняет прямые маршруты к 8.8.8.8 и 1.1.1.1. На Pi порт 5353 занят mDNS/Homebridge. Для 5354 нужны rpi-awg-direct-dns и rpi-awg-map.
 
 `docker compose stop` выключает VPN/его kill switch и восстанавливает исходные маршруты самого Pi. Это не гарантирует прямой доступ домашних клиентов: на роутере сохраняются правила отправки через Pi; для возврата прежней схемы нужен [откат роутера](docs/router-gateway-2026-11-16.md#снимки-и-откат). В аварии только туннеля работающий gateway блокирует прямой немаркированный трафик. Поведение остановленного контейнера не считать fail-closed. [Перезагрузка Pi и автозапуск VPN проверены 12.12.2026](docs/security-2026-12-12.md). Перезагрузка роутера не проверена.
 

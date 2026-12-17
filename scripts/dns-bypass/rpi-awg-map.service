@@ -1,0 +1,28 @@
+[Unit]
+Description=Apply direct DNS answer TTLs to the VPN bypass set
+Before=rpi-awg-direct-dns.service
+
+[Service]
+Type=exec
+DynamicUser=yes
+RuntimeDirectory=rpi-awg-map
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/python3 -IB /opt/rpi-awg-map/map.py
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 50); do test -S /run/rpi-awg-map/reply.sock && exit 0; sleep .05; done; exit 1'
+Restart=always
+RestartSec=1
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+LimitCORE=0
+TasksMax=6

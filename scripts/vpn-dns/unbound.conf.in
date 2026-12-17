@@ -1,0 +1,42 @@
+server:
+    chroot: ""
+    username: ""
+    directory: "/run/rpi-awg-vpn-dns"
+    pidfile: ""
+    use-syslog: no
+    interface: 127.0.0.1
+    interface: 192.168.8.145
+    port: 16532
+    outgoing-port-avoid: 16532
+    access-control: 127.0.0.1/32 allow
+    access-control: 192.168.8.1/32 allow
+    access-control: 0.0.0.0/0 refuse
+    outgoing-interface: @SOURCE@
+    do-ip6: no
+    root-hints: "/usr/share/dns/root.hints"
+    trust-anchor-file: "/usr/share/dns/root.key"
+    qname-minimisation: yes
+    hide-identity: yes
+    hide-version: yes
+    edns-buffer-size: 1232
+    msg-cache-size: 8m
+    rrset-cache-size: 16m
+    prefetch: yes
+    prefetch-key: yes
+    serve-expired: yes
+    serve-expired-ttl: 3600
+    serve-expired-ttl-reset: no
+    serve-expired-reply-ttl: 30
+    serve-expired-client-timeout: 1800
+    log-queries: no
+    log-replies: no
+    extended-statistics: yes
+    statistics-interval: 0
+    do-not-query-address: 192.168.0.0/16
+    do-not-query-address: 10.0.0.0/8
+    do-not-query-address: 172.16.0.0/12
+    do-not-query-address: 100.64.0.0/10
+remote-control:
+    control-enable: yes
+    control-interface: /run/rpi-awg-vpn-dns/control.sock
+    control-use-cert: no

@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch Pi gateway fallback changes
+
+[Path]
+PathChanged=/run/rpi-awg-failover/direct
+
+[Install]
+WantedBy=multi-user.target

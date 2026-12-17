@@ -29,7 +29,7 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 - Pi owns VPN default metric 5, bypass mark/table 100 and rule priority 10000. Router client routing uses table 51821 and rule priority 910; Pi source exceptions use 900/901. Inspect fresh runtime/configuration before changing them.
 - Both Pi DHCP reservations must retain the `rpi_direct` tag: Pi receives gateway .1; ordinary clients receive gateway .145 and DNS .1. Never make Pi its own gateway on lease renewal.
 - Pi bypass DNS is UDP5354; UDP5353 is mDNS/Homebridge. Keep the active domain policy in `scripts/dnsmasq.conf`. Do not route Pi's direct DNS pins 8.8.8.8 and 1.1.1.1 back through Pi on the router.
-- Router AdGuard uses DoH 8.8.4.4/1.0.0.1 via Pi and sends the existing bypass domains to Pi:5354. Preserve filtering and unrelated DNS fields. Automatic bypass population requires router DNS; client DoH may bypass it.
+- Router AdGuard uses Pi:16532 for [hybrid DNS](docs/dns-hybrid-2026-12-17.md) (DoT over VPN with recursive fallback, recursion only in direct mode) and sends existing exceptions to Pi:5354 directly (loopback diagnostics on 16531). Preserve filtering and unrelated DNS fields. Automatic bypass population requires router DNS; client DoH may bypass it.
 - IPv6 was already disabled on Pi and router WAN6/RA; do not enable it or make unrelated global sysctl changes.
 - A running gateway blocks unapproved direct traffic on tunnel failure, as tested in isolation. Stopping the whole container removes its kill switch; do not promise fail-closed after stop or automatic fallback when Pi is unavailable.
 
@@ -44,6 +44,14 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 7. Update project documentation after material work. Commit only the reviewed scope; use a normal push, never force-push without explicit authorization. Verify the remote commit afterward.
 
 ## Current status
+
+[Cache monitoring and warmup](docs/cache-2026-12-17.md) run under each resolver’s own DynamicUser. Keep the two config files in sync for cache settings. Do not retain raw names or client identifiers.
+
+On 17 December [default recursive DNS](docs/vpn-dns-2026-12-17.md) moved to Pi. Keep rpi-awg-dns-select.path and its boot service synchronized with the failover flag. Preserve the two direct probe routes independently of DNS upstreams.
+
+On 17 December [direct Unbound and TTL-aware ipset updates](docs/unbound-ipset-2026-12-17.md) replaced Pi dnsmasq. Keep the linked answer hook, rpi-awg-map and scripts/dnsmasq.conf domain policy together. Rebuild with the current entrypoint, Dockerfile and [Tailscale firewall fix](docs/tailscale-2026-12-16.md) before recreating awg-client.
+
+[DNS-001 results](docs/dns-routes-2026-12-17.md) were verified on 17 December. Temporary resolvers have stopped.
 
 On 16 December the Pi [host failover monitor](docs/failover-2026-12-16.md) gained parallel HTTPS checks, direct path verification, a 30/300 second recovery hold and local history. Keep the helper and timer in sync with the shell script. Last checked healthy in auto mode via Hostkey. The new policy passed isolated outage and recovery tests.
 

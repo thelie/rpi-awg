@@ -27,8 +27,8 @@ routing_prepare() {
     ! ip rule show | command grep -q '^10000:' || { echo 'Rule10000 is occupied' >&2; return 1; }
     ! ip route show default | command grep -Eq '(^|[[:space:]])metric[[:space:]]+5([[:space:]]|$)' || { echo 'Default metric5 is occupied' >&2; return 1; }
     local addr
-    local -a pins=("$VPN_ENDPOINT_IP")
-    while IFS= read -r addr; do [[ "$addr" =~ ^[0-9.]+$ ]] && pins+=("$addr"); done < <(sed -n 's/^server=//p' /scripts/dnsmasq.conf)
+    # The failover HTTPS probes and repair() depend on these direct pins.
+    local -a pins=("$VPN_ENDPOINT_IP" 8.8.8.8 1.1.1.1)
     for addr in "${pins[@]}"; do ip route show exact "$addr/32" > "$STATE_DIR/$addr.route"; done
     touch "$STATE_DIR/owned"
     for addr in "${pins[@]}"; do ip route replace "$addr/32" via "$GATEWAY_IP" dev eth0; done
