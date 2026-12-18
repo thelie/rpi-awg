@@ -1,7 +1,7 @@
 services:
   awg-client:
     build: .
-    image: rpi-awg:20261218a-lan-ssh
+    image: rpi-awg:20261218b
     container_name: awg-client
     cap_add:
       - NET_ADMIN

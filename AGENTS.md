@@ -45,7 +45,7 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 
 ## Current status
 
-On 18 December [LAN SSH to the VPN endpoint](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети) was enabled via RPI_AWG_PRE for TCP 22 only. The running container has the updated firewall script. Compose uses rpi-awg:20261218a-lan-ssh (f9d5171c307a) on the next recreation. Keep the LAN source, eth0, destination and original direction restrictions.
+On 18 December [LAN SSH to the VPN endpoint](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети) was enabled via RPI_AWG_PRE for TCP 22 only. The running container has the updated firewall script. Rollback target with SSH is rpi-awg:20261218a-lan-ssh (f9d5171c307a). Keep the LAN source, eth0, destination and original direction restrictions.
 
 [18 December update](docs/vpn-update-2026-12-18.md) — Hostkey upgraded, Pi rolled back to the compatibility image. After the server IP change, auto mode restored VPN for Pi and LAN at 13:18:35 local time. Keep the client port automatic. Verify live status before any retry.
 
@@ -61,9 +61,11 @@ On 16 December the Pi [host failover monitor](docs/failover-2026-12-16.md) gaine
 
 On 15 December 2026 Maksim authorized [automatic direct fallback](docs/failover-2026-12-15.md) for VPN failure. The host timer overrides normal blocking during fallback. During the outage, auto mode selected direct egress. The P0 release fixes route parsing, preserves fallback rules on watchdog retries and caps the interval at 300 seconds. P0 returned to VPN automatically on 16 December at 01:15:21 local time.
 
+On 16 December 2026 the live amnezia-awg limit was raised to 512 MiB RAM and 640 MiB including swap without restarting after two OOM events at 256 MiB. Preserve these limits on replacement. [Verification and rollback](docs/security-2026-12-12.md#hostkey-16-december). [Candidate binaries](docs/security-2026-12-12.md#обслуживание-14-декабря-и-кандидаты-vpn) were tested on 18 December. Both upgrades are deployed.
+
 On 12 December 2026 the Pi [rebooted successfully after security updates](docs/security-2026-12-12.md) into 6.18.65+rpt-rpi-2712. Docker 29.10.2 started the gateway and Homebridge automatically. VPN egress, LAN forwarding, DHCP, filtering, bypass and LAN access passed. Direct Hostkey SSH timed out. A separately authorized SSH jump through gaure succeeded during maintenance. Do not assume standing permission for that route. See the [gateway update and rollback](docs/security-2026-12-12.md#vpn-gateway) before rebuilding or replacing either container. The router UI required login.
 
-The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `151.245.216.130:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:20261218a-rollback`, ID `590b91f91f27f3cd60b3ecab99e3d439bf996a84e244c56ff9f01bed05cba6cc`. Restart policy `unless-stopped`; the historical restart test predates this image. No parallel native installation was made.
+The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `151.245.216.130:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:20261218b`, ID `488eaf34f24f72c99496153dfdeca36c9bfb27b8d4165ac109c9c9541f14ed68`. Restart policy `unless-stopped`; the historical restart test predates this image. No parallel native installation was made.
 
 GL-AXT1800 now routes household LAN through Pi. Both Pi addresses are reserved with DHCP gateway .1 exceptions; ordinary clients receive gateway .145 and DNS .1. Existing leases using .1 are covered by router table 51821. AdGuard filtering, DoH through VPN, and the original domain bypass policy are configured and verified. Real LAN forwarding counters, DHCPACK for all three client classes, DNS/filtering, and LAN services passed. [Router result and rollback](docs/router-gateway-2026-11-16.md).
 

@@ -20,7 +20,7 @@ AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-пр�
 
 ## SSH на Hostkey
 
-Из домашней сети используйте `ssh smm-proxy`. Pi направляет TCP 22 из `LAN_SUBNET` через eth0 к `VPN_ENDPOINT_IP` напрямую с меткой 100. Адрес SSH-клиента для сервера будет публичным адресом провайдера. При смене VPN endpoint правило изменится вместе с ним. На Pi для пересоздания контейнера подготовлен образ `rpi-awg:20261218a-lan-ssh`. [Проверка и откат](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети).
+Из домашней сети используйте `ssh smm-proxy`. Pi направляет TCP 22 из `LAN_SUBNET` через eth0 к `VPN_ENDPOINT_IP` напрямую с меткой 100. Адрес SSH-клиента для сервера будет публичным адресом провайдера. При смене VPN endpoint правило изменится вместе с ним. На Pi установлен `rpi-awg:20261218b`. Образ отката с тем же правилом SSH — `rpi-awg:20261218a-lan-ssh`. [Проверка и откат](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети).
 
 ## Переключение при отказе VPN
 
@@ -63,22 +63,16 @@ scripts/dnsmasq.conf    # Bypass domain list for rpi-awg-map
 
 ## Сборка
 
-Dockerfile использует Go1.25 и Alpine3.24. Для новой копии репозитория нужны официальные исходники в двух ignored-каталогах. На рабочем Pi они уже обновлены; повторно поверх существующих каталогов команды клонирования не выполнять.
+Собирайте под отдельным тегом. Docker BuildKit загружает две ревизии GitHub по SHA, применяет [патч зависимостей](docs/amneziawg-go-20261214.patch) и проверяет SHA256 amneziawg-go для Linux arm64 или amd64. Go 1.27.5 и Alpine 3.24.4 закреплены по digest. Пакеты apk берутся из текущего репозитория Alpine, поэтому ID всего образа может меняться.
 
 ```bash
-git clone https://github.com/amnezia-vpn/amneziawg-go amneziawg-go
-git -C amneziawg-go checkout b5928efb6ca19f0153958460c3d141f04abc5c2e
-git clone https://github.com/amnezia-vpn/amneziawg-tools amneziawg-tools
-git -C amneziawg-tools checkout ee0f0a9aa34ff0a0da4b3433b9512781cfe02843
-# Back up an existing deployment before replacing its profile/settings.
-docker compose build
+docker build --platform linux/arm64 -t rpi-awg:source-test .
 docker compose config --quiet
-docker compose up -d --no-build --pull never
 ```
 
-Для [обновления 12 декабря](docs/security-2026-12-12.md#vpn-gateway) использовали прежний образ с обновлением пакетов Alpine и заменой routing.sh. Обычная сборка из исходников может дать другой ID. Перед сборкой выберите новый тег, чтобы сохранить проверенный образ.
+Перед установкой проверьте отдельный тег по инструкции ниже, сохраните рабочую конфигурацию и подготовьте откат. Не запускайте compose build поверх рабочего тега.
 
-[18 декабря](docs/vpn-update-2026-12-18.md) после отката клиента и смены IP сервера сеть автоматически вернулась в VPN в 13:18:35 по Екатеринбургу. Образ отката `rpi-awg:20261218a-rollback`, ID sha256:590b91f91f27f3cd60b3ecab99e3d439bf996a84e244c56ff9f01bed05cba6cc. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
+[18 декабря](docs/vpn-update-2026-12-18.md) после отката клиента и смены IP сервера сеть автоматически вернулась в VPN в 13:18:35 по Екатеринбургу. Прежний образ без правила SSH `rpi-awg:20261218a-rollback`, ID sha256:590b91f91f27f3cd60b3ecab99e3d439bf996a84e244c56ff9f01bed05cba6cc. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
 
 ## Проверки и управление
 
@@ -105,7 +99,7 @@ bash tests/routing_metric.sh
 docker run --cap-add NET_ADMIN --network bridge \
   -e RPI_AWG_ISOLATED_TEST=1 \
   -v "$PWD/tests:/tests:ro" --entrypoint /bin/bash \
-  rpi-awg:20261218a-lan-ssh /tests/firewall_isolation.sh
+  rpi-awg:20261218b /tests/firewall_isolation.sh
 ```
 
 Проверяется повторный apply/cleanup, сохранность чужих filter/nat/mangle chains и политик, наличиеDROPдля неразрешённого direct traffic и отсутствие дублированных hooks. Packet/byte counters исключены из сравнения, сами правила и политики сравниваются точно. Живой туннель и kill switch дополнительно проверены в отдельном Docker namespace перед рабочим переносом.
