@@ -68,9 +68,17 @@ q(){ dig +tries=1 +time=4 @127.0.0.1 -p 16531 "$1" A +short "${3:-+notcp}" | tee
 has(){ ipset test bypass_domains "$1" 2>/dev/null; }
 lease(){ ipset save bypass_domains | awk -v ip="$1" '$3==ip{print $5}'; }
 q notru.example.net 8.8.8.8
-q sample.xn--p1ai 8.8.8.8
+q sample.notxn--p1ai 8.8.8.8
+q sample.xn--p1ai.example.net 8.8.8.8
 q notreallyvk.com 8.8.8.8
 if has 8.8.8.8; then exit 1; fi
+q sample.xn--p1ai 8.8.8.8
+has 8.8.8.8
+[[ $(lease 8.8.8.8) -le 31 ]]
+ipset del bypass_domains 8.8.8.8
+q sub.sample.xn--p1ai 8.8.8.8 +tcp
+has 8.8.8.8
+ipset del bypass_domains 8.8.8.8
 q private.sample.ru 10.1.1.1
 if has 10.1.1.1; then exit 1; fi
 q sub.sample.ru 8.8.8.8
