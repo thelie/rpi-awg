@@ -49,6 +49,9 @@ firewall_apply() {
     ipt -A RPI_AWG_FWD -i eth0 -o eth0 -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
     ipt -A RPI_AWG_FWD -j DROP
     ipt -t mangle -A RPI_AWG_PRE -i eth0 -m set --match-set bypass_domains dst -j MARK --set-mark 100
+    # Forward LAN SSH to the VPN endpoint using the existing direct route and NAT.
+    ipt -t mangle -A RPI_AWG_PRE -i eth0 -s "$LAN_SUBNET" -d "$VPN_ENDPOINT_IP" \
+        -p tcp --dport 22 -m conntrack --ctdir ORIGINAL -j MARK --set-mark 100
     ipt -t mangle -A RPI_AWG_MARK -m set --match-set bypass_domains dst -j MARK --set-mark 100
     ipt -t nat -A RPI_AWG_NAT -o awg0 -j MASQUERADE
     ipt -t nat -A RPI_AWG_NAT -o eth0 -m mark --mark 100 -j MASQUERADE

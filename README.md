@@ -11,12 +11,16 @@ AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-пр�
 [Настройки кеша, мониторинг и прогрев](docs/cache-2026-12-17.md) работают в обоих экземплярах Unbound.
 
 - PiEthernet192.168.8.145, Wi-Fi192.168.8.148; LAN-router192.168.8.1.
-- AWG3.1: `10.203.77.2` → Hostkey212.69.85.74:585/UDP, MTU1280.
+- AWG3.1: `10.203.77.2` → Hostkey `151.245.216.130:585/UDP`, MTU1280.
 - Контейнер `awg-client`, `network_mode:host`, NET_ADMIN, `/dev/net/tun`, restartunless-stopped.
 - На Pi приоритетный default route черезawg0, metric5. Прежние default routes Ethernet100/Wi-Fi600 сохранены; endpoint закреплён черезLANgateway.
 - Доменные исключения на порту 5354 обрабатывает прямой Unbound. Исключения идут напрямую через mark100/table100; остальной трафик Pi идёт в VPN.
 - GL-AXT1800 направляет домашний LAN через Pi: резервации обоих адресов Pi, DHCP-исключения для самого Pi, отдельная routing table 51821 для клиентов и AdGuard DNS/bypass. [Настройки, проверки и откат роутера](docs/router-gateway-2026-11-16.md).
 - Существующие Docker/Homebridge/Plex/Samba/Tailscale сохранены. IPv6 на Pi был отключён до обновления; глобальные sysctl этим обновлением не менялись.
+
+## SSH на Hostkey
+
+Из домашней сети используйте `ssh smm-proxy`. Pi направляет TCP 22 из `LAN_SUBNET` через eth0 к `VPN_ENDPOINT_IP` напрямую с меткой 100. Адрес SSH-клиента для сервера будет публичным адресом провайдера. При смене VPN endpoint правило изменится вместе с ним. На Pi для пересоздания контейнера подготовлен образ `rpi-awg:20261218a-lan-ssh`. [Проверка и откат](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети).
 
 ## Переключение при отказе VPN
 
@@ -74,7 +78,7 @@ docker compose up -d --no-build --pull never
 
 Для [обновления 12 декабря](docs/security-2026-12-12.md#vpn-gateway) использовали прежний образ с обновлением пакетов Alpine и заменой routing.sh. Обычная сборка из исходников может дать другой ID. Перед сборкой выберите новый тег, чтобы сохранить проверенный образ.
 
-Текущий образ `rpi-awg:hostkey-3.1-20261215-p0`, ID sha256:24303ded552a0961737d35879d6f32c303c7a2184d0cab8a530c668ccec50fd3. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
+[18 декабря](docs/vpn-update-2026-12-18.md) после отката клиента и смены IP сервера сеть автоматически вернулась в VPN в 13:18:35 по Екатеринбургу. Образ отката `rpi-awg:20261218a-rollback`, ID sha256:590b91f91f27f3cd60b3ecab99e3d439bf996a84e244c56ff9f01bed05cba6cc. Старый образ сохранён. Профиль AWG2 не совместим с новыми параметрами AWG3.1: использовать выданный собственным Hostkey профиль.
 
 ## Проверки и управление
 
@@ -86,7 +90,7 @@ docker exec awg-client ping -c1 -W3 -I awg0 10.203.77.1
 curl --max-time 15 https://api.ipify.org
 ```
 
-При выходе через VPN ожидается IP 212.69.85.74. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
+При выходе через VPN ожидается IP 151.245.216.130. PING_TARGET=10.203.77.1 соответствует текущему серверу. Healthcheck30секунд использует эту переменную, watchdog сохраняет прежнюю схему проверки интерфейса/handshake/ping и полного перезапуска.
 
 Для проверок HTTPS routing.sh сохраняет прямые маршруты к 8.8.8.8 и 1.1.1.1. На Pi порт 5353 занят mDNS/Homebridge. Для 5354 нужны rpi-awg-direct-dns и rpi-awg-map.
 
@@ -101,7 +105,7 @@ bash tests/routing_metric.sh
 docker run --cap-add NET_ADMIN --network bridge \
   -e RPI_AWG_ISOLATED_TEST=1 \
   -v "$PWD/tests:/tests:ro" --entrypoint /bin/bash \
-  rpi-awg:hostkey-3.1-20261215-p0 /tests/firewall_isolation.sh
+  rpi-awg:20261218a-lan-ssh /tests/firewall_isolation.sh
 ```
 
 Проверяется повторный apply/cleanup, сохранность чужих filter/nat/mangle chains и политик, наличиеDROPдля неразрешённого direct traffic и отсутствие дублированных hooks. Packet/byte counters исключены из сравнения, сами правила и политики сравниваются точно. Живой туннель и kill switch дополнительно проверены в отдельном Docker namespace перед рабочим переносом.

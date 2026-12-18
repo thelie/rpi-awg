@@ -2,7 +2,7 @@
 # Run only in an isolated Docker network namespace, never with --network=host.
 set -euo pipefail
 : "${RPI_AWG_ISOLATED_TEST:?isolated test acknowledgement required}"
-export LAN_SUBNET=172.17.0.0/16 VPN_ENDPOINT_IP=212.69.85.74 VPN_ENDPOINT_PORT=585
+export LAN_SUBNET=172.17.0.0/16 VPN_ENDPOINT_IP=151.245.216.130 VPN_ENDPOINT_PORT=585
 source /scripts/firewall.sh
 ipset create bypass_domains hash:ip timeout 604800
 iptables -N FOREIGN_SENTINEL
@@ -24,7 +24,13 @@ iptables -t nat -C POSTROUTING -j FOREIGN_NAT
 iptables -t mangle -C OUTPUT -j FOREIGN_MARK
 iptables -C RPI_AWG_OUT -j DROP
 iptables -C RPI_AWG_FWD -j DROP
-iptables -C RPI_AWG_OUT -o eth0 -p udp -d 212.69.85.74 --dport 585 -j RETURN
+iptables -t mangle -C RPI_AWG_PRE -i eth0 -s "$LAN_SUBNET" -d "$VPN_ENDPOINT_IP" \
+    -p tcp --dport 22 -m conntrack --ctdir ORIGINAL -j MARK --set-mark 100
+[[ $(iptables -t mangle -S RPI_AWG_PRE | command grep -c '^-A ') == 2 ]]
+iptables -t mangle -C RPI_AWG_PRE -i eth0 -m set --match-set bypass_domains dst -j MARK --set-mark 100
+iptables -C RPI_AWG_FWD -i eth0 -o eth0 -m mark --mark 100 -j RETURN
+iptables -t nat -C RPI_AWG_NAT -o eth0 -m mark --mark 100 -j MASQUERADE
+iptables -C RPI_AWG_OUT -o eth0 -p udp -d 151.245.216.130 --dport 585 -j RETURN
 iptables -C RPI_AWG_OUT -o wlan0 -d 172.17.0.0/16 -j RETURN
 iptables -C RPI_AWG_IN -i tailscale0 -j RETURN
 iptables -C RPI_AWG_OUT -o tailscale0 -d 100.64.0.0/10 -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j RETURN

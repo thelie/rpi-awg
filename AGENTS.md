@@ -45,6 +45,10 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 
 ## Current status
 
+On 18 December [LAN SSH to the VPN endpoint](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети) was enabled via RPI_AWG_PRE for TCP 22 only. The running container has the updated firewall script. Compose uses rpi-awg:20261218a-lan-ssh (f9d5171c307a) on the next recreation. Keep the LAN source, eth0, destination and original direction restrictions.
+
+[18 December update](docs/vpn-update-2026-12-18.md) — Hostkey upgraded, Pi rolled back to the compatibility image. After the server IP change, auto mode restored VPN for Pi and LAN at 13:18:35 local time. Keep the client port automatic. Verify live status before any retry.
+
 [Cache monitoring and warmup](docs/cache-2026-12-17.md) run under each resolver’s own DynamicUser. Keep the two config files in sync for cache settings. Do not retain raw names or client identifiers.
 
 On 17 December [default recursive DNS](docs/vpn-dns-2026-12-17.md) moved to Pi. Keep rpi-awg-dns-select.path and its boot service synchronized with the failover flag. Preserve the two direct probe routes independently of DNS upstreams.
@@ -59,7 +63,7 @@ On 15 December 2026 Maksim authorized [automatic direct fallback](docs/failover-
 
 On 12 December 2026 the Pi [rebooted successfully after security updates](docs/security-2026-12-12.md) into 6.18.65+rpt-rpi-2712. Docker 29.10.2 started the gateway and Homebridge automatically. VPN egress, LAN forwarding, DHCP, filtering, bypass and LAN access passed. Direct Hostkey SSH timed out. A separately authorized SSH jump through gaure succeeded during maintenance. Do not assume standing permission for that route. See the [gateway update and rollback](docs/security-2026-12-12.md#vpn-gateway) before rebuilding or replacing either container. The router UI required login.
 
-The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `212.69.85.74:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:hostkey-3.1-20261215-p0`, ID `24303ded552a0961737d35879d6f32c303c7a2184d0cab8a530c668ccec50fd3`. Restart policy `unless-stopped`; full container restart was verified. No parallel native installation was made.
+The existing `/home/thelie/rpi-awg` Docker gateway on Pi 5 runs official AmneziaWG 3.1 against the private Hostkey server, endpoint `151.245.216.130:585/UDP`, peer `10.203.77.2`. Image: `rpi-awg:20261218a-rollback`, ID `590b91f91f27f3cd60b3ecab99e3d439bf996a84e244c56ff9f01bed05cba6cc`. Restart policy `unless-stopped`; the historical restart test predates this image. No parallel native installation was made.
 
 GL-AXT1800 now routes household LAN through Pi. Both Pi addresses are reserved with DHCP gateway .1 exceptions; ordinary clients receive gateway .145 and DNS .1. Existing leases using .1 are covered by router table 51821. AdGuard filtering, DoH through VPN, and the original domain bypass policy are configured and verified. Real LAN forwarding counters, DHCPACK for all three client classes, DNS/filtering, and LAN services passed. [Router result and rollback](docs/router-gateway-2026-11-16.md).
 

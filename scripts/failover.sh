@@ -4,7 +4,7 @@ set -euo pipefail
 state=/home/thelie/rpi-awg/state
 run=/run/rpi-awg-failover
 manual=/var/lib/rpi-awg-failover/direct
-endpoint=212.69.85.74
+endpoint=151.245.216.130
 rule=(-i eth0 -s 192.168.8.0/24 ! -d 192.168.8.0/24 -m conntrack --ctdir ORIGINAL -m mark --mark 0 -m comment --comment rpi-awg-failover -j MARK --set-mark 100)
 pre() { iptables-nft -w 3 -t mangle "$1" RPI_AWG_PRE "${rule[@]}"; }
 # Keep watchdog pings and tunnel probes on awg0.
