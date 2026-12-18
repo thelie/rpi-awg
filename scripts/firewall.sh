@@ -14,14 +14,23 @@ filter INPUT RPI_AWG_IN
 filter OUTPUT RPI_AWG_OUT
 filter FORWARD RPI_AWG_FWD
 mangle PREROUTING RPI_AWG_PRE
+mangle FORWARD RPI_AWG_MSS
 mangle OUTPUT RPI_AWG_MARK
 nat POSTROUTING RPI_AWG_NAT
 HOOKS
+}
+firewall_mss() {
+    # Advertise the routed tunnel MTU minus TCP/IP headers (1280 - 40).
+    fw_chain mangle RPI_AWG_MSS
+    ipt -t mangle -A RPI_AWG_MSS -i eth0 -o awg0 -s "$LAN_SUBNET" \
+        -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+    fw_hook mangle FORWARD RPI_AWG_MSS
 }
 firewall_apply() {
     local chain iface proto
     for chain in RPI_AWG_IN RPI_AWG_OUT RPI_AWG_FWD; do fw_chain filter "$chain"; done
     fw_chain mangle RPI_AWG_PRE; fw_chain mangle RPI_AWG_MARK; fw_chain nat RPI_AWG_NAT
+    firewall_mss
     ipt -A RPI_AWG_IN -i lo -j RETURN
     ipt -A RPI_AWG_IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
     for iface in eth0 wlan0; do ipt -A RPI_AWG_IN -i "$iface" -s "$LAN_SUBNET" -j RETURN; done

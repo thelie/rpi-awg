@@ -22,6 +22,10 @@ iptables -C INPUT -j FOREIGN_SENTINEL
 iptables -C FOREIGN_SENTINEL -s 192.0.2.1 -j RETURN
 iptables -t nat -C POSTROUTING -j FOREIGN_NAT
 iptables -t mangle -C OUTPUT -j FOREIGN_MARK
+[[ $(iptables -t mangle -S FORWARD | command grep -c -- '-j RPI_AWG_MSS') == 1 ]]
+[[ $(iptables -t mangle -S RPI_AWG_MSS | command grep -c '^-A ') == 1 ]]
+iptables -t mangle -C RPI_AWG_MSS -i eth0 -o awg0 -s "$LAN_SUBNET" \
+    -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
 iptables -C RPI_AWG_OUT -j DROP
 iptables -C RPI_AWG_FWD -j DROP
 iptables -t mangle -C RPI_AWG_PRE -i eth0 -s "$LAN_SUBNET" -d "$VPN_ENDPOINT_IP" \

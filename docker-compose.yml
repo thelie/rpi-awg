@@ -1,7 +1,7 @@
 services:
   awg-client:
     build: .
-    image: rpi-awg:20261218b
+    image: rpi-awg:20261219-mss
     container_name: awg-client
     cap_add:
       - NET_ADMIN

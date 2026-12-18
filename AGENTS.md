@@ -45,6 +45,8 @@ Respond to Maksim in Russian. Use English for code, comments, technical names, a
 
 ## Current status
 
+On 19 December [TCP MSS clamping](docs/mss-2026-12-19.md) was applied live to forwarded LAN TCP SYN packets from eth0 to awg0. Preserve RPI_AWG_MSS and its mangle FORWARD hook. The running 18b container has the updated firewall script. Compose selects rpi-awg:20261219-mss (5e3b255d4dc2) on recreation.
+
 On 18 December [LAN SSH to the VPN endpoint](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети) was enabled via RPI_AWG_PRE for TCP 22 only. The running container has the updated firewall script. Rollback target with SSH is rpi-awg:20261218a-lan-ssh (f9d5171c307a). Keep the LAN source, eth0, destination and original direction restrictions.
 
 [18 December update](docs/vpn-update-2026-12-18.md) — Hostkey upgraded, Pi rolled back to the compatibility image. After the server IP change, auto mode restored VPN for Pi and LAN at 13:18:35 local time. Keep the client port automatic. Verify live status before any retry.

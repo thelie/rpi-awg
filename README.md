@@ -20,7 +20,7 @@ AmneziaWG3.1 gateway на Raspberry Pi5 в существующем Docker-пр�
 
 ## SSH на Hostkey
 
-Из домашней сети используйте `ssh smm-proxy`. Pi направляет TCP 22 из `LAN_SUBNET` через eth0 к `VPN_ENDPOINT_IP` напрямую с меткой 100. Адрес SSH-клиента для сервера будет публичным адресом провайдера. При смене VPN endpoint правило изменится вместе с ним. На Pi установлен `rpi-awg:20261218b`. Образ отката с тем же правилом SSH — `rpi-awg:20261218a-lan-ssh`. [Проверка и откат](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети).
+Из домашней сети используйте `ssh smm-proxy`. Pi направляет TCP 22 из `LAN_SUBNET` через eth0 к `VPN_ENDPOINT_IP` напрямую с меткой 100. Адрес SSH-клиента для сервера будет публичным адресом провайдера. При смене VPN endpoint правило изменится вместе с ним. На Pi работает `rpi-awg:20261218b` с [обновлённым firewall.sh для TCP MSS](docs/mss-2026-12-19.md). Для пересоздания в Compose выбран `rpi-awg:20261219-mss`. Образ отката с тем же правилом SSH — `rpi-awg:20261218a-lan-ssh`. [Проверка и откат](docs/vpn-update-2026-12-18.md#ssh-из-домашней-сети).
 
 ## Переключение при отказе VPN
 
@@ -99,7 +99,7 @@ bash tests/routing_metric.sh
 docker run --cap-add NET_ADMIN --network bridge \
   -e RPI_AWG_ISOLATED_TEST=1 \
   -v "$PWD/tests:/tests:ro" --entrypoint /bin/bash \
-  rpi-awg:20261218b /tests/firewall_isolation.sh
+  rpi-awg:20261219-mss /tests/firewall_isolation.sh
 ```
 
 Проверяется повторный apply/cleanup, сохранность чужих filter/nat/mangle chains и политик, наличиеDROPдля неразрешённого direct traffic и отсутствие дублированных hooks. Packet/byte counters исключены из сравнения, сами правила и политики сравниваются точно. Живой туннель и kill switch дополнительно проверены в отдельном Docker namespace перед рабочим переносом.
